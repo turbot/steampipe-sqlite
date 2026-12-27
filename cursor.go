@@ -23,7 +23,7 @@ type PluginCursor struct {
 
 // NewPluginCursor creates a new cursor for a plugin table.
 func NewPluginCursor(ctx context.Context, table *PluginTable) *PluginCursor {
-	_, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(ctx)
 	return &PluginCursor{
 		table:        table,
 		stream:       anywhere.NewLocalPluginStream(ctx),
@@ -52,6 +52,9 @@ func (p *PluginCursor) Filter(indexNumber int, indexString string, values ...sql
 
 	execRequest := p.buildExecuteRequest(pluginAlias, queryCtx, qualMap)
 
+	// SQLite may call Filter again on the same cursor, and a stream serves a single execution
+	p.cursorCancel()
+	*p = *NewPluginCursor(context.Background(), p.table)
 	pluginServer.CallExecuteAsync(execRequest, p.stream)
 
 	p.currentRow = 0
