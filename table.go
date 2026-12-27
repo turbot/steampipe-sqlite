@@ -109,7 +109,9 @@ func (p *PluginTable) BestIndex(info *sqlite.IndexInfoInput) (output *sqlite.Ind
 
 		// if this constraint is not usable, then skip it - it will be omitted
 		// Note: ROWID (-1 in ColumnIndex) cannot be used, since plugin tables do not have a similar concept
-		if !ic.Usable || ic.ColumnIndex == -1 {
+		// LIMIT is only usable alone: SQLite applies OFFSET, ORDER BY and other conditions after the plugin
+		if !ic.Usable || ic.ColumnIndex == -1 ||
+			(ic.Op == sqlite.ConstraintOp(SQLITE_INDEX_CONSTRAINT_LIMIT) && len(info.Constraints)+len(info.OrderBy) > 1) {
 			log.Println("[TRACE] table.BestIndex constraint not usable or ROWID")
 			output.ConstraintUsage[idx] = &sqlite.ConstraintUsage{
 				// return an argvIndex of -1 so that this does not get passed in to xFilter
